@@ -18641,8 +18641,38 @@ header .gear-btn, #fx-mail-btn { position: absolute; }
     }
     function b64(blob) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(",")[1]); }; fr.onerror = no; fr.readAsDataURL(blob); }); }
     function songBlob(t) { if (t.url) return fetch(t.url).then(function (r) { return r.blob(); }); return tx("readonly", function (s2) { return s2.get(t.id.slice(4)); }).then(function (x) { if (!x) throw new Error("song not found"); return x.blob; }); }
-    function toBio(t) {
-        var L = bioLogin(); if (!L.sess && !L.key) return Promise.reject(new Error("Log in on your bio page on this phone first (open it with #owner)"));
+    /* bio login right here (Build 166): Breakfast Club runs in Chrome, the bio page may be open in another browser, so their logins aren't shared */
+    function askBioLogin() {
+        return new Promise(function (ok, no) {
+            var w = document.createElement("div");
+            w.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+            var cur = ls("bioWho", "") || "iitstymfk";
+            w.innerHTML = '<div style="background:#1b1d2a;color:#eee;border-radius:14px;padding:16px;max-width:340px;width:100%;font:15px system-ui,sans-serif">' +
+                '<b>Log in to your bio page</b><div style="opacity:.75;font-size:13px;margin:6px 0 10px">Needed once on this phone to put songs on your bio page.</div>' +
+                '<select id="bl-who" style="width:100%;padding:9px;border-radius:8px;margin-bottom:8px"><option value="iitstymfk">iitstymfk</option><option value="thiccbearcurry">thiccbearcurry</option></select>' +
+                '<input id="bl-pw" type="password" autocomplete="current-password" placeholder="Owner password" style="width:100%;padding:9px;border-radius:8px;box-sizing:border-box">' +
+                '<div id="bl-msg" style="font-size:13px;min-height:18px;margin:6px 0;color:#ff9b9b"></div>' +
+                '<div style="display:flex;gap:8px"><button id="bl-x" style="flex:1;padding:10px;border-radius:8px">Cancel</button><button id="bl-go" style="flex:1;padding:10px;border-radius:8px;background:#4f6bff;color:#fff;border:0">Log in</button></div></div>';
+            document.body.appendChild(w);
+            var q = function (id) { return w.querySelector("#" + id); };
+            q("bl-who").value = cur === "thiccbearcurry" ? "thiccbearcurry" : "iitstymfk";
+            var end = function () { w.remove(); };
+            q("bl-x").onclick = function () { end(); no(new Error("Not logged in")); };
+            var go = function () {
+                var pw = q("bl-pw").value, who = q("bl-who").value; if (!pw) return;
+                q("bl-msg").style.color = "#ccc"; q("bl-msg").textContent = "Checking…"; q("bl-go").disabled = true;
+                fetch(BIO_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: BIO_KEY }, body: JSON.stringify({ page: who, action: "login", password: pw }) })
+                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.session) throw new Error(j.error || j.message || ("error " + r.status)); return j; }); })
+                    .then(function (j) { try { localStorage.setItem("bioSession", j.session); localStorage.setItem("bioWho", j.who || who); } catch (e) {} end(); ok(); },
+                        function (e) { q("bl-msg").style.color = "#ff9b9b"; q("bl-msg").textContent = e.message; q("bl-go").disabled = false; });
+            };
+            q("bl-go").onclick = go; q("bl-pw").onkeydown = function (e) { if (e.key === "Enter") go(); };
+            setTimeout(function () { q("bl-pw").focus(); }, 50);
+        });
+    }
+    function toBio(t, again) {
+        var L = bioLogin(); if (!L.sess && !L.key) return askBioLogin().then(function () { return toBio(t, 1); });
+        if (!again) return toBio(t, 1).catch(function (e) { if (!/login ran out/i.test(String(e && e.message))) throw e; try { localStorage.setItem("bioSession", ""); } catch (x) {} return askBioLogin().then(function () { return toBio(t, 2); }); });
         return songBlob(t).then(function (blob) {
             if (blob.size > 40e6) throw new Error("That song is over 40 MB");
             var ext = /mp4|aac|m4a/.test(blob.type) ? "m4a" : /ogg|opus/.test(blob.type) ? "ogg" : /wav/.test(blob.type) ? "wav" : "mp3";
