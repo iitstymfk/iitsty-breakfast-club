@@ -77,7 +77,7 @@ async function publish() {
   const s = CFG.supabase; if (!s || !s.url || !s.key || !s.hh) { TUN.publish = { ok: false, msg: 'Supabase is not set up (optional).' }; return; }
   const link = phoneLink(); if (!link) { TUN.publish = { ok: false, msg: 'Waiting for the phone link.' }; return; }
   try {
-    const h = { apikey: s.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }; if (/^eyJ/.test(s.key)) h.Authorization = 'Bearer ' + s.key;
+    const h = { apikey: s.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }; if (/^eyJ/.test(s.key)) h.Authorization = 'Bearer ' + s.key; h['x-household'] = s.hh;   /* per-household database rules (RLS) */
     const r = await fetch(s.url.replace(/\/+$/, '') + '/rest/v1/club_kv?on_conflict=household,key', { method: 'POST', headers: h, body: JSON.stringify([{ household: s.hh, key: 'bc_asset_server', value: JSON.stringify({ url: link, ts: Date.now(), version: LIB.version }), updated_at: Date.now(), updated_by: 'photo-server' }]) });
     if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 160));
     TUN.publish = { ok: true, msg: 'Phones can find this PC by themselves.', t: Date.now() }; tlog('Shared the phone link through Supabase.');
