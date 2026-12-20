@@ -119,7 +119,7 @@ module.exports = function (ctx) {
   /* ---------- optional cloud copy (Supabase Storage, a private bucket named club-library) ---------- */
   const CL = { state: 'idle', msg: '', done: 0, total: 0, last: 0, skipped: 0 };
   const sb = () => { const s = cfg().supabase; return s && s.url && s.key && s.hh ? s : null; };
-  const sbh = (s, extra) => Object.assign({ apikey: s.key }, /^eyJ/.test(s.key) ? { Authorization: 'Bearer ' + s.key } : {}, extra || {});
+  const sbh = (s, extra) => Object.assign({ apikey: s.key, 'x-household': s.hh }, /^eyJ/.test(s.key) ? { Authorization: 'Bearer ' + s.key } : {}, extra || {});
   const obj = (s, p) => s.url.replace(/\/+$/, '') + '/storage/v1/object/club-library/' + encodeURIComponent(s.hh) + '/' + p;
   async function cloudList(s) {
     const have = new Set(); let off = 0;

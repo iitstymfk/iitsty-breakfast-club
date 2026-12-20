@@ -89,7 +89,7 @@
   function supaCfg() { try { var c = JSON.parse(localStorage.getItem("fx_sync_cfg") || "null"); return c && c.url && c.key && c.hh ? c : null; } catch (e) { return null; } }
   function fromSupabase() {
     var c = supaCfg(); if (!c) return Promise.resolve(null);
-    var h = { apikey: c.key }; if (/^eyJ/.test(c.key)) h.Authorization = "Bearer " + c.key;
+    var h = { apikey: c.key, "x-household": c.hh }; if (/^eyJ/.test(c.key)) h.Authorization = "Bearer " + c.key;
     return fetch(c.url.replace(/\/+$/, "") + "/rest/v1/club_kv?select=value&household=eq." + encodeURIComponent(c.hh) + "&key=eq.bc_asset_server", { headers: h, cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) { try { var v = rows && rows[0] && JSON.parse(rows[0].value); return v && cleanLink(v.url) || null; } catch (e) { return null; } })
@@ -97,7 +97,7 @@
   }
   function devId() { try { var d = localStorage.getItem("bc_dev"); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem("bc_dev", d); } return d; } catch (e) { return "x"; } }
   /* the cloud copy (Supabase Storage) needs the project key; the PC link needs nothing */
-  function hdrFor(link) { var h = {}; if (/\/storage\/v1\//.test(link)) { var c = supaCfg(); if (c) { h.apikey = c.key; if (/^eyJ/.test(c.key)) h.Authorization = "Bearer " + c.key; } } return h; }
+  function hdrFor(link) { var h = {}; if (/\/storage\/v1\//.test(link)) { var c = supaCfg(); if (c) { h.apikey = c.key; h["x-household"] = c.hh; if (/^eyJ/.test(c.key)) h.Authorization = "Bearer " + c.key; } } return h; }   /* 2026-12-20: storage rules check x-household */
   function cloudLink() { var c = supaCfg(); return c ? c.url.replace(/\/+$/, "") + "/storage/v1/object/club-library/" + c.hh + "/" : null; }
   function q(link) { return /\/storage\/v1\//.test(link) ? "" : "?d=" + devId(); }
   function getManifest(link) {
@@ -272,7 +272,7 @@
     function lock(on) { el.querySelectorAll("button").forEach(function (b) { b.disabled = on; }); }
     function status() {
       var s = stats(), m = s.meta, mine = opts.app ? (s.apps[opts.app] || 0) : null;
-      q(".bca-s").textContent = s.count ? s.count + " files · " + mb(s.bytes) + " on this phone" + (mine != null ? " · " + mine + " for this game" : "") + " · synced " + ago(m.synced) : "Nothing synced yet."; q(".bca-s").textContent += " · build 168"; if (m.via === "pc") q(".bca-s").textContent += (m.pm ? " · PC Photo Manager build " + m.pm : "") + (!m.pm || m.pm < 27 ? " · ⚠️ update the Photo Manager on your PC" : "");
+      q(".bca-s").textContent = s.count ? s.count + " files · " + mb(s.bytes) + " on this phone" + (mine != null ? " · " + mine + " for this game" : "") + " · synced " + ago(m.synced) : "Nothing synced yet."; q(".bca-s").textContent += " · build 169"; if (m.via === "pc") q(".bca-s").textContent += (m.pm ? " · PC Photo Manager build " + m.pm : "") + (!m.pm || m.pm < 27 ? " · ⚠️ update the Photo Manager on your PC" : "");
       q('[data-a=clear]').style.display = s.count ? "" : "none";
       q('[data-a=push]').style.display = typeof window.BCPushLocal === "function" ? "" : "none";
     }
