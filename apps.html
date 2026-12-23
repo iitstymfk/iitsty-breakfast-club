@@ -42,15 +42,16 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;color:va
     <ol><li>Tap one and type the <b>apps password</b>. The download starts by itself.</li>
       <li><b>Android:</b> open the file, then tap Update or Install. Your saves stay.</li>
       <li><b>Windows:</b> right-click the zip → Extract All, then open the game.</li>
-      <li>The PC has to be on. Use Wi-Fi, these are big.</li></ol>
-    <p class="sub" id="st" role="status" style="margin:10px 0 0;font-size:14px"></p></div>
+      <li>The PC has to be on. If the page won't open, it's off or asleep.</li>
+      <li>These are big, so use Wi-Fi.</li></ol></div>
 </main>
 <script>
-/* works anywhere on the public address; on the home Wi-Fi the router can't loop back to it, so the home address is tried next */
-(function(){var L=["https://iiitsty.duckdns.org","https://iiitsty-home.duckdns.org:8443"],st=document.getElementById("st"),busy=false;
-function up(u){var a=new AbortController(),t=setTimeout(function(){a.abort()},4500);return fetch(u+"/my-apps",{mode:"no-cors",cache:"no-store",signal:a.signal}).then(function(){clearTimeout(t);return true},function(){clearTimeout(t);return false})}
-document.querySelectorAll("[data-get]").forEach(function(b){b.href=L[0]+"/my-apps?get="+b.dataset.get;b.addEventListener("click",function(e){e.preventDefault();if(busy)return;busy=true;st.textContent="Finding the PC…";
-up(L[0]).then(function(ok){return ok?L[0]:up(L[1]).then(function(k){return k?L[1]:""})}).then(function(u){busy=false;if(!u){st.textContent="The PC isn't answering. It may be off, or your internet is down.";st.scrollIntoView({block:"center"});return}st.textContent="";location.href=u+"/my-apps?get="+b.dataset.get})})});
+/* works anywhere on the public address; on the home Wi-Fi the router can't loop back to it, so the home address is opened instead
+   (opened, not tested: browsers don't let a public page test a home address) */
+(function(){var PUB="https://iiitsty.duckdns.org",HOME="https://iiitsty-home.duckdns.org:8443",busy=false;
+function up(u){var a=new AbortController(),t=setTimeout(function(){a.abort()},5000);return fetch(u+"/my-apps",{mode:"no-cors",cache:"no-store",signal:a.signal}).then(function(){clearTimeout(t);return true},function(){clearTimeout(t);return false})}
+document.querySelectorAll("[data-get]").forEach(function(b){var q="/my-apps?get="+b.dataset.get,s=b.querySelector("small"),old=s.textContent;b.href=PUB+q;b.addEventListener("click",function(e){e.preventDefault();if(busy)return;
+if(!navigator.onLine){s.textContent="You're offline";return}busy=true;s.textContent="Finding the PC…";up(PUB).then(function(ok){busy=false;s.textContent=old;location.href=(ok?PUB:HOME)+q})})});
 })();
 </script>
 </body>
