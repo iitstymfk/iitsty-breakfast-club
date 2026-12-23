@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07120e">
+<title>My apps</title>
+<style>
+:root{color-scheme:dark;--acc:#39ff88;--acc2:#ff4fa3;--fg:#f4fff8;--mut:#bfe9d4;--line:rgba(57,255,136,.28);--card:rgba(14,8,30,.66)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  background:radial-gradient(700px 500px at 90% 0%,rgba(255,79,163,.28),transparent 60%),radial-gradient(600px 500px at 0% 100%,rgba(57,255,136,.2),transparent 60%),linear-gradient(160deg,#07120e,#1c0b2a);
+  padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:520px;margin:0 auto}
+.back{display:inline-block;color:var(--mut);text-decoration:none;font-size:14px;margin-bottom:18px}
+h1{font-size:26px;margin:6px 0 4px;background:linear-gradient(90deg,var(--fg),var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn{display:flex;align-items:center;gap:12px;width:100%;padding:16px;border-radius:14px;border:1px solid var(--acc);text-decoration:none;color:#fff;font-weight:700;font-size:17px;margin:10px 0;
+  background:linear-gradient(135deg,rgba(57,255,136,.45),rgba(255,79,163,.4))}
+.btn.alt{background:rgba(255,255,255,.06);border-color:var(--line)}
+.btn i{font-style:normal;font-size:26px}.btn small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+ol{margin:6px 0 0;padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:5px 0}
+code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← Breakfast Club</a>
+  <h1>📲 My apps</h1>
+  <p class="sub">The newest builds, straight from the home PC.</p>
+  <div class="card" id="zombies"><b>🧟 Iitsty Zombies</b>
+    <a class="btn" data-get="zombies-apk"><i>📱</i><span>Android<small>About 850 MB</small></span></a>
+    <a class="btn alt" data-get="zombies-pc"><i>🖥️</i><span>Windows<small>About 920 MB, zip</small></span></a></div>
+  <div class="card" id="ledger"><b>📖 The Gray Ledger</b>
+    <a class="btn" data-get="ledger-apk"><i>📱</i><span>Android<small>About 470 MB</small></span></a>
+    <a class="btn alt" data-get="ledger-pc"><i>🖥️</i><span>Windows<small>About 755 MB, zip</small></span></a></div>
+  <div class="card" id="pets"><b>🐾 Desk Pets</b>
+    <a class="btn" href="http://100.66.27.64:8790/apps?get=pets-apk"><i>📱</i><span>Android phone<small>About 200 MB · needs Tailscale (private app)</small></span></a>
+    <a class="btn alt" href="http://100.66.27.64:8790/apps?get=watch-apk"><i>⌚</i><span>Watch<small>About 15 MB · needs Tailscale, installed from the PC</small></span></a></div>
+  <div class="card"><b>How it works</b>
+    <ol><li>Tap one and type the <b>apps password</b>. The download starts by itself.</li>
+      <li><b>Android:</b> open the file, then tap Update or Install. Your saves stay.</li>
+      <li><b>Windows:</b> right-click the zip → Extract All, then open the game.</li>
+      <li>The PC has to be on. Use Wi-Fi, these are big.</li></ol>
+    <p class="sub" id="st" role="status" style="margin:10px 0 0;font-size:14px"></p></div>
+</main>
+<script>
+/* works anywhere on the public address; on the home Wi-Fi the router can't loop back to it, so the home address is tried next */
+(function(){var L=["https://iiitsty.duckdns.org","https://iiitsty-home.duckdns.org:8443"],st=document.getElementById("st"),busy=false;
+function up(u){var a=new AbortController(),t=setTimeout(function(){a.abort()},4500);return fetch(u+"/my-apps",{mode:"no-cors",cache:"no-store",signal:a.signal}).then(function(){clearTimeout(t);return true},function(){clearTimeout(t);return false})}
+document.querySelectorAll("[data-get]").forEach(function(b){b.href=L[0]+"/my-apps?get="+b.dataset.get;b.addEventListener("click",function(e){e.preventDefault();if(busy)return;busy=true;st.textContent="Finding the PC…";
+up(L[0]).then(function(ok){return ok?L[0]:up(L[1]).then(function(k){return k?L[1]:""})}).then(function(u){busy=false;if(!u){st.textContent="The PC isn't answering. It may be off, or your internet is down.";st.scrollIntoView({block:"center"});return}st.textContent="";location.href=u+"/my-apps?get="+b.dataset.get})})});
+})();
+</script>
+</body>
+</html>

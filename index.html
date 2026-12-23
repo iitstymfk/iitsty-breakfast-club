@@ -3496,6 +3496,45 @@ body.ui2 .gear-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
                                     <div class="app-title">PC Dashboard</div>
                                 </div>
 
+                                <!-- Downloads from the home PC (apps.html) -->
+
+                                <div class="app-item" onclick="window.location.href='apps.html#zombies'">
+                                    <div
+                                        class="app-thumb"
+                                        style="background: linear-gradient(135deg, #3b0d0d, #c62828)"
+                                    >
+                                        🧟
+                                    </div>
+
+                                    <div class="app-title">Zombies app ⬇️</div>
+                                </div>
+
+                                <!-- Downloads -->
+
+                                <div class="app-item" onclick="window.location.href='apps.html#ledger'">
+                                    <div
+                                        class="app-thumb"
+                                        style="background: linear-gradient(135deg, #1c262b, #607d8b)"
+                                    >
+                                        📖
+                                    </div>
+
+                                    <div class="app-title">Gray Ledger app ⬇️</div>
+                                </div>
+
+                                <!-- Downloads -->
+
+                                <div class="app-item" onclick="window.location.href='apps.html#pets'">
+                                    <div
+                                        class="app-thumb"
+                                        style="background: linear-gradient(135deg, #ad1457, #f48fb1)"
+                                    >
+                                        🐾
+                                    </div>
+
+                                    <div class="app-title">Desk Pets app ⬇️</div>
+                                </div>
+
                                 <!-- App 5: Example Empty Slot -->
 
                                 <div class="app-item" onclick="alert('Make a new HTML file to link here!')">
@@ -5106,6 +5145,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
             try {
                 const obj = {}, cache = new Map(); let missing = 0;
                 for (const k of Object.keys(LS)) {
+                    if (/^(ghToken|bioSession)$/.test(k)) continue;   // website logins never go into a file
                     let v = origGet.call(LS, k);
                     if (typeof v === "string" && v.indexOf(PREFIX) !== -1) { const r = await inflate(v, cache); v = r.out; missing += r.missing; }
                     obj[k] = v;
@@ -5130,6 +5170,8 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                     LS.clear();
                     Object.keys(data).forEach((k) => { if (k !== "clubPoints") LS.setItem(k, data[k]); });
                     LS.setItem("clubPoints", currentPoints);
+                    // two phones with the same id ignore each other's changes, so this phone keeps its own (and its logins)
+                    ["fx_device", "ghToken", "bioSession"].forEach((k) => { if (snapshot[k] != null) origSet.call(LS, k, snapshot[k]); });
                     await flush();                                          // wait until every photo is saved before reloading
                     alert("Data imported successfully! Your points were protected. Reloading app...");
                     location.reload();
@@ -6103,9 +6145,12 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                         const data = localStorage.getItem(k);
                         if (data !== null) savedData[k] = data;
                     });
-                    localStorage.clear();
-                    Object.keys(savedData).forEach((k) => {
-                        localStorage.setItem(k, savedData[k]);
+                    /* only the main app's own settings and logs go. The games on this site (fishing, dungeon, farm, arcade...) share
+                       this storage, so clearing everything also wiped their saves, the pet's rooms and the bio login. */
+                    const MINE = /^(app[A-Z]|fx_|fx3_|bcx_|phys_|water_|day_|ach_|chores_|bc_(fun|wrap|hh_)|animationsSetting$|boundaryPadding$|chart_view_mode$|chore_schedule_days$|weekly_chores_grid_data$|sharedGroceryList$|foodLogs$|weightLogs$|workoutProgress$|hydrationStreak$|householdNameP[12]$|ex_photos_open$|wheelTheme$|lastSpinDate$|spinStreak$|clubPoints$|customAppPresets$|throwSpeed$|retrieveSpeed$|progRev$)/;
+                    const PET = /^(fx3_(pet|owned|room|outfits|tag|bed_|slot_|extra_slots|eggs|shards|gems|wish|pool|caps|themes_owned|accf|play_|flags|welcome)|bcx_(room|door|pet_bed|fr_|haunt|ouija|pq|style|toilet|pl$|radio_pl|p_)|fx_(stage|lastPet|shop_owned|device))/;
+                    Object.keys(localStorage).forEach((k) => {
+                        if (MINE.test(k) && !PET.test(k) && !(k in savedData)) localStorage.removeItem(k);
                     });
                     location.reload();
                 }
@@ -6116,6 +6161,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                 let exportObj = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     let key = localStorage.key(i);
+                    if (/^(ghToken|bioSession)$/.test(key)) continue; /* website logins never go into a file */
                     exportObj[key] = localStorage.getItem(key);
                 }
                 const data = JSON.stringify(exportObj);
@@ -6147,6 +6193,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                                 // 1. Save the current device's points BEFORE wiping the app
 
                                 const currentPoints = localStorage.getItem("clubPoints") || "0";
+                                const keepMine = ["fx_device", "ghToken", "bioSession"].map((k) => [k, localStorage.getItem(k)]);
 
                                 // 2. Clear current state to ensure a clean clone
 
@@ -6163,6 +6210,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                                 // 4. Safely restore this device's original points
 
                                 localStorage.setItem("clubPoints", currentPoints);
+                                keepMine.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
 
                                 alert("Data imported successfully! Your points were protected. Reloading app...");
 
@@ -8120,7 +8168,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                 const names = getHouseholdNames();
                 let ths = `<th class="chore-col">Chore</th>`;
                 days.forEach(
-                    (d, i) => (ths += `<th class="${i < 7 ? `day-header-${i}` : "day-header-default"}">${d}</th>`)
+                    (d, i) => (ths += `<th class="${i < 7 ? `day-header-${i}` : "day-header-default"}">${__eh(d)}</th>`)
                 );
                 let rows = "";
                 if (!chores.length)
@@ -8253,7 +8301,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                 let globalItemNum = 1;
                 for (const [shelfName, items] of Object.entries(shelves)) {
                     if (items.length === 0) continue;
-                    container.innerHTML += `<div style="margin-top: 15px; margin-bottom: 6px; font-weight: bold; color: var(--accent-color); border-bottom: 1px solid var(--border); padding-bottom: 4px;">🛒 ${shelfName}</div>`;
+                    container.innerHTML += `<div style="margin-top: 15px; margin-bottom: 6px; font-weight: bold; color: var(--accent-color); border-bottom: 1px solid var(--border); padding-bottom: 4px;">🛒 ${__eh(shelfName)}</div>`;
                     items.forEach((g) => {
                         container.innerHTML += `<div class="item-card"><div class="item-card-header"><span class="item-card-title ${g.done ? "done" : ""}">${globalItemNum++}. ${__eh(g.item)}</span><div style="display:flex; align-items:center; gap:10px; flex-shrink:0;"><input type="checkbox" style="transform:scale(1.2); cursor:pointer; margin:0;" ${g.done ? "checked" : ""} onchange="toggleGrocery(${g.originalIndex})"><button class="btn-reset-day" style="padding: 2px 8px; font-size: 0.75rem;" onclick="deleteGrocery(${g.originalIndex})">✕</button></div></div></div>`;
                     });
@@ -8662,9 +8710,9 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
                 let html = `<!DOCTYPE html><html><head><title>My Cookbook</title>
 </head><body style="font-family:sans-serif;padding:20px;max-width:800px;margin:0 auto;"><h1>📖 My Favorite Recipes Cookbook</h1><hr>`;
                 favRecipes.forEach((r) => {
-                    let ingList = (r.ingredients || []).map((i) => `<li>${i}</li>`).join("");
-                    let dirList = (r.directions || []).map((d) => `<li>${d}</li>`).join("");
-                    html += `<h2>${r.title}</h2><p><b>Calories:</b> ${r.calories} | <b>Protein:</b> ${r.protein}</p><h3>Ingredients</h3><ul>${ingList}</ul><h3>Directions</h3><ol>${dirList}</ol><hr>`;
+                    let ingList = (r.ingredients || []).map((i) => `<li>${__eh(i)}</li>`).join("");
+                    let dirList = (r.directions || []).map((d) => `<li>${__eh(d)}</li>`).join("");
+                    html += `<h2>${__eh(r.title)}</h2><p><b>Calories:</b> ${__eh(r.calories)} | <b>Protein:</b> ${__eh(r.protein)}</p><h3>Ingredients</h3><ul>${ingList}</ul><h3>Directions</h3><ol>${dirList}</ol><hr>`;
                 });
                 html += `</body></html>`;
                 return html;
@@ -14441,13 +14489,13 @@ function fxNutEstimate(lines) {
         if (e.kind === "swap") {
             const reply = events().find((x) => x.kind === "swapReply" && x.body.req === e.cid);
             const st = reply ? (reply.body.ok ? "✅ Accepted" : "❌ Declined") : e.sender === me() ? "⏳ Waiting for an answer" : "";
-            const btns = !reply && e.sender !== me() ? `<div class="fx-btnrow"><button class="btn-action" data-swap-ok="${e.cid}">Accept</button><button class="btn-reset-day" data-swap-no="${e.cid}">Decline</button></div>` : "";
+            const btns = !reply && e.sender !== me() ? `<div class="fx-btnrow"><button class="btn-action" data-swap-ok="${esc(e.cid)}">Accept</button><button class="btn-reset-day" data-swap-no="${esc(e.cid)}">Decline</button></div>` : "";
             return `<div class="fx3-msg ${mine ? "me" : ""}"><div>🔁 <b>${esc(who)}</b> asked: can you take <b>${esc(e.body.task)}</b>${e.body.when ? " " + esc(e.body.when) : ""}?</div>${e.body.msg ? `<div>“${esc(e.body.msg)}”</div>` : ""}<small>${st}</small>${btns}<small>${when}</small></div>`;
         }
         if (e.kind === "swapReply") return "";
         if (e.kind === "gift") return `<div class="fx3-msg ${mine ? "me" : ""}"><div class="fx3-cheer">🎁</div><div>${esc(who)} sent a gift: <b>${esc(e.body.name)}</b></div><small>${when}</small></div>`;
         const ref = e.body.ref ? `<div class="fx3-ref">📎 ${esc(e.body.ref.label)}</div>` : "";
-        return `<div class="fx3-msg ${mine ? "me" : ""} ${e.body.color ? "c-" + e.body.color : ""}">${ref}<div>${esc(e.body.text)}</div><small>${esc(who)} · ${when}</small></div>`;
+        return `<div class="fx3-msg ${mine ? "me" : ""} ${e.body.color ? "c-" + esc(e.body.color) : ""}">${ref}<div>${esc(e.body.text)}</div><small>${esc(who)} · ${when}</small></div>`;
     }
     function openMail(ref) {
         mailRef = ref || null; mailOpen = true;
@@ -14494,6 +14542,7 @@ function fxNutEstimate(lines) {
             else if (e.kind === "swap") toast(`🔁 ${nameOf(e.sender)} asked you to swap a chore`, { action: { label: "Open", fn: () => openMail() } });
             else if (e.kind === "gift" && window.fxReceiveGift) window.fxReceiveGift(e);
         });
+        if (mailOpen) lsSet("fx_ev_read", String(Date.now()));
         renderBadge(); if (mailOpen) renderMail();
     });
 
@@ -14792,7 +14841,7 @@ function fxNutEstimate(lines) {
     const SHARED = new Set(["sharedGroceryList", "chores_weekly", "chores_monthly", "weekly_chores_grid_data", "chore_schedule_days", "fx_recur", "fx_recur_done", "fx_pantry", "clubRewardsList", "householdNameP1", "householdNameP2", "fx_ious", "fx_aisles", "fx_plan", "fx_shopping", "fx_chore_hist", "fx_rot", "fx_wreset"]);
     const isShared = (k) => SHARED.has(k) || /^fx_stats_p[12]$/.test(k) || /^bcx_s_/.test(k);
     const cfg = () => jget("fx_sync_cfg", null);
-    let applying = false, pushT = 0, pollT = 0, busy = false;
+    let applying = false, pushT = 0, pollT = 0, busy = false, lastFull = 0;
     const stamps = jget("fx_sync_stamps", {});
     const saveStamps = () => { applying = true; try { localStorage.setItem("fx_sync_stamps", JSON.stringify(stamps)); } finally { applying = false; } };
     (function () {
@@ -14815,7 +14864,7 @@ function fxNutEstimate(lines) {
         try {
             const r = await fetch(base(c) + "club_kv?on_conflict=household,key", { method: "POST", headers: Object.assign(hdr(c), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify(rows) });
             if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 120));
-            rows.forEach((x) => (pushed[x.key] = x.updated_at)); jset("fx_sync_pushed", pushed); status("ok");
+            const pd = jget("fx_sync_pushed", {}); rows.forEach((x) => (pd[x.key] = Math.max(pd[x.key] || 0, x.updated_at))); jset("fx_sync_pushed", pd); status("ok");
         } catch (e) { status("err", e.message); }
     }
     const RERENDER = { sharedGroceryList: ["loadGroceryList"], fx_aisles: ["loadGroceryList"], chores_weekly: ["loadChores"], chores_monthly: ["loadChores"], weekly_chores_grid_data: ["renderWeeklyChart"], chore_schedule_days: ["renderWeeklyChart", "renderChoreDaysSettings"], fx_recur: ["__fxRenderRecur"], fx_recur_done: ["__fxRenderRecur"], fx_pantry: ["__fxRenderPantry", "__fx3RenderPantry"], clubRewardsList: ["renderRewardsShop"], fx_ious: ["fxRenderIOUs"], fx_plan: ["__fxRenderPlanner"], fx_rot: ["__fxRenderRot"], fx_chore_hist: [], fx_shopping: ["loadGroceryList"] };
@@ -14826,17 +14875,30 @@ function fxNutEstimate(lines) {
             const r = await fetch(base(c) + `club_kv?select=key,value,updated_at,updated_by&household=eq.${encodeURIComponent(c.hh)}&updated_at=gt.${since}`, { headers: hdr(c) });
             if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 120));
             const rows = await r.json(); let maxT = parseInt(ls("fx_sync_since", "0"), 10) || 0; const fns = new Set(); let namesChanged = false;
+            /* a change your partner made while offline arrives with an OLD time, so "newer than my last sync" skips it.
+               On start, when back online and once a minute: compare the times of all shared lists and fetch what this phone is missing. */
+            if (Date.now() - lastFull > 60000) {
+                const r2 = await fetch(base(c) + `club_kv?select=key,updated_at,updated_by&household=eq.${encodeURIComponent(c.hh)}&or=(key.in.(${[...SHARED].join(",")}),key.like.fx_stats_*,key.like.bcx_s_*)`, { headers: hdr(c) });
+                if (r2.ok) {
+                    const got = new Set(rows.map((x) => x.key));
+                    const need = (await r2.json()).filter((x) => x.updated_by !== deviceId && isShared(x.key) && !got.has(x.key) && (+x.updated_at || 0) > (stamps[x.key] || 0)).map((x) => x.key);
+                    let okAll = true;
+                    if (need.length) { const r3 = await fetch(base(c) + `club_kv?select=key,value,updated_at,updated_by&household=eq.${encodeURIComponent(c.hh)}&key=in.(${encodeURIComponent(need.map((k) => '"' + k + '"').join(","))})`, { headers: hdr(c) }); okAll = r3.ok; if (r3.ok) rows.push(...(await r3.json())); }
+                    if (okAll) lastFull = Date.now();
+                }
+            }
+            const pd = jget("fx_sync_pushed", {});
             rows.forEach((x) => {
                 maxT = Math.max(maxT, +x.updated_at || 0);
                 if (x.updated_by === deviceId || !isShared(x.key) || (+x.updated_at || 0) <= (stamps[x.key] || 0)) return;
                 applying = true; try { if (x.value == null) localStorage.removeItem(x.key); else localStorage.setItem(x.key, x.value); } finally { applying = false; }
-                stamps[x.key] = +x.updated_at; (RERENDER[x.key] || []).forEach((f) => fns.add(f)); if (/^bcx_s_/.test(x.key)) fns.add("__bcxSynced"); if (/householdName/.test(x.key)) namesChanged = true;
+                stamps[x.key] = pd[x.key] = +x.updated_at; /* it came from the cloud: don't send this older copy back over a newer edit */ (RERENDER[x.key] || []).forEach((f) => fns.add(f)); if (/^bcx_s_/.test(x.key)) fns.add("__bcxSynced"); if (/householdName/.test(x.key)) namesChanged = true;
             });
-            saveStamps(); lsSet("fx_sync_since", String(maxT));
+            saveStamps(); jset("fx_sync_pushed", pd); lsSet("fx_sync_since", String(maxT));
             fns.forEach((f) => { try { typeof window[f] === "function" && window[f](); } catch (e) {} });
             if (namesChanged) { try { $("setting-name-1").value = ls("householdNameP1", "Person 1"); $("setting-name-2").value = ls("householdNameP2", "Person 2"); window.updateHouseholdNames(); } catch (e) {} }
             if (fns.size) { renderHist(); decorateAll(); }
-            await pullEvents(c); status("ok");
+            await flushEvents(); await pullEvents(c); status("ok");
         } catch (e) { status("err", e.message); } finally { busy = false; }
     }
     async function pullEvents(c) {
@@ -14849,22 +14911,36 @@ function fxNutEstimate(lines) {
         jset("fx_events", E.sort((a, b) => a.ts - b.ts).slice(-300)); lsSet("fx_sync_evid", String(rows[rows.length - 1].id));
         if (fresh.length) window.dispatchEvent(new CustomEvent("fx:remote-events", { detail: fresh }));
     }
+    /* notes, cheers, swaps and gifts wait in fx_ev_out until the cloud has really taken them (offline, bad signal, app closed) */
     async function sendEvent(ev) {
         const c = cfg(); if (!c || !c.on) return;
-        try { await fetch(base(c) + "club_events", { method: "POST", headers: Object.assign(hdr(c), { Prefer: "return=minimal" }), body: JSON.stringify({ household: c.hh, ts: ev.ts, sender: ev.sender, kind: ev.kind, body: { __cid: ev.cid, data: ev.body } }) }); } catch (e) {}
+        const q = jget("fx_ev_out", []); q.push(ev); jset("fx_ev_out", q.slice(-200));
+        await flushEvents();
+    }
+    let flushing = false;
+    async function flushEvents() {
+        const c = cfg(); if (!c || !c.on || flushing || !navigator.onLine) return; flushing = true;
+        try {
+            for (let n = 0; n < 200; n++) {
+                const ev = jget("fx_ev_out", [])[0]; if (!ev) break;
+                const r = await fetch(base(c) + "club_events", { method: "POST", headers: Object.assign(hdr(c), { Prefer: "return=minimal" }), body: JSON.stringify({ household: c.hh, ts: ev.ts, sender: ev.sender, kind: ev.kind, body: { __cid: ev.cid, data: ev.body } }) });
+                if (!r.ok && ![400, 409, 413, 422].includes(r.status)) break; /* try again later; only a message the cloud can never accept is skipped */
+                jset("fx_ev_out", jget("fx_ev_out", []).filter((x) => x.cid !== ev.cid));
+            }
+        } catch (e) {} finally { flushing = false; }
     }
     function status(kind, msg) { lsSet("fx_sync_last", JSON.stringify({ kind, msg: msg || "", t: Date.now() })); const s = $("fx3-sync-status"); if (s) s.innerHTML = statusHTML(); }
     function statusHTML() { const s = jget("fx_sync_last", null), c = cfg(); if (!c || !c.on) return "Sync is off."; if (!s) return "Connecting…"; return s.kind === "ok" ? `✅ Synced ${new Date(s.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : `⚠️ Last sync failed: ${esc(s.msg)}`; }
     function schedule() { clearInterval(pollT); const c = cfg(); if (!c || !c.on) return; pollT = setInterval(() => { if (document.visibilityState === "visible") pull().then(push); }, 12000); pull().then(push); }
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg() && cfg().on) pull().then(push); });
-    window.addEventListener("online", () => { if (cfg() && cfg().on) pull().then(push); });
+    window.addEventListener("online", () => { lastFull = 0; if (cfg() && cfg().on) pull().then(push); });
     window.FXSync = { on: () => !!(cfg() && cfg().on), pull, push, sendEvent, me, deviceId };
 
     async function connect(c, mode) {
         const t = await fetch(base(c) + `club_kv?select=key,updated_at&household=eq.${encodeURIComponent(c.hh)}`, { headers: hdr(c) });
         if (!t.ok) throw new Error(`${t.status}: ${(await t.text()).slice(0, 160)}`);
         const rows = await t.json();
-        jset("fx_sync_cfg", Object.assign({}, c, { on: true })); lsSet("fx_sync_since", "0"); lsSet("fx_sync_evid", "0"); jset("fx_sync_pushed", {});
+        jset("fx_sync_cfg", Object.assign({}, c, { on: true })); lsSet("fx_sync_since", "0"); lsSet("fx_sync_evid", "0"); jset("fx_sync_pushed", {}); lastFull = 0;
         if (!rows.length || mode === "upload") { const now = Date.now(); SHARED.forEach((k) => { if (localStorage.getItem(k) != null) stamps[k] = now; }); saveStamps(); await push(); }
         else { Object.keys(stamps).forEach((k) => (stamps[k] = 0)); saveStamps(); }
         await pull(); schedule(); return rows.length;
@@ -18171,7 +18247,8 @@ header .gear-btn, #fx-mail-btn { position: absolute; }
     setTimeout(remind, 6000);
 
     /* ---------- 51 / 52 / 287: encrypted cloud backup and one-tap restore ---------- */
-    var SKIP = /^(fx_device|fx_me|fx_sync_|bcx_|bcsync_|sb-|fx_push_on|fx3_sub_|fx_events$)/;
+    /* of the bcx_ keys only this phone's own bits stay out (passphrase, Jellyfin login, timers); pet rooms, doors, styles, playlists and gift ideas are backed up */
+    var SKIP = /^(fx_device|fx_me|fx_sync_|fx_ev_|bcx_(bk_|last_|first_seen|jf|open_|house_|rc_seen|wx|saver|tg_tab|s_|music_|fr_plan|site_songs)|bcsync_|sb-|fx_push_on|fx3_sub_|fx_events$|ghToken$|bioSession$)/;
     var BIGPIC = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+\/=]{20000,}/g, REFPIC = /data:image\/x-idb,[a-z0-9]{8,40}/g;
     var b64 = function (u8) { var s = "", i = 0; for (; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
     var unb64 = function (s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -22323,6 +22400,7 @@ body.ui2 .settings-nav-btn.active{background-image:linear-gradient(180deg,rgba(2
     return[["Every day",daily],
       ["Rewards, pet & shop",[S("⭐","Points & Rewards","settings-pets","points"),S("🐾","My Pet","settings-pets","pet"),S("🛍️","Shop","settings-pets","shops"),S("🧪","Toy Physics","settings-pets","physics"),{i:"💌",l:"Love Notes",k:"mail",f:function(){var b=document.querySelector("#fx-mail-badge");b=b&&b.parentElement;if(b)b.click()}}]],
       ["Games",[G("🕹️","Arcade","arcade.html"),G("💞","Together Arcade","duo.html"),G("🎣","Reel Legends","reel-legends.html"),G("👻","Reel Spooky","reel-spooky.html"),G("⚔️","Dungeon Dwellers","dungeon-dwellers.html"),G("📖","The Gray Ledger","gray-ledger.html"),G("🌱","Pocket Farm","PocketFarm.html"),G("💰","Loot & Ledger","loot-ledger.html"),G("👻","Mystery Club","mystery.html"),G("🔐","Escape Room Duo","escape.html"),G("🎨","Color Art","color-art.html")]],
+      ["Downloads (phone + Windows)",[G("🧟","Zombies app","apps.html#zombies"),G("📖","Gray Ledger app","apps.html#ledger"),G("🐾","Desk Pets app","apps.html#pets")]],
       ["Home PC",[G("🖥️","PC Dashboard","pc-dashboard.html")]],
       ["Settings",[S("🎨","Theme & Colors","settings-look","theme"),S("✨","Effects & Sound","settings-look","effects"),S("🧩","Tabs & Units","settings-look","layout"),S("🏠","Household","settings-look","home"),S("🔄","Sync","settings-data","sync"),S("💾","Backup & Reset","settings-data","backup"),S("🕹️","App Library","settings-data","apps"),{i:"🧭",l:"Navigation style",k:"navstyle",f:function(){goSet("settings-look","theme");setTimeout(function(){var e=document.getElementById("setting-bcnav");if(e){e.scrollIntoView({block:"center"});e.focus()}},700)}}]]];
   }

@@ -8389,7 +8389,12 @@ const TG = [["ttt", "Tic-Tac-Toe", "❌", "#35c8ff", "board", "Classic noughts a
     const kvGet = key => { const c = cfg(); if(!c) return Promise.resolve(null);
         return fetch(rest(c) + 'club_kv?select=value&household=eq.' + encodeURIComponent(c.hh) + '&key=eq.' + encodeURIComponent(key), {headers: hdr(c), cache: 'no-store'})
             .then(r => r.ok ? r.json() : []).then(x => { if(!x[0]) return null; try { return JSON.parse(x[0].value); } catch(e) { return null; } }).catch(() => undefined); };
-    const kvSet = (key, obj) => { const c = cfg(); if(!c) return Promise.resolve(false);
+    /* a move that fails to upload (bad signal) is tried again until it gets through or a newer one replaces it; before, the game hung on both phones */
+    const KVN = {};
+    const kvSet = (key, obj) => { const n = KVN[key] = (KVN[key] || 0) + 1;
+        const go = left => kvPut(key, obj).then(ok => ok || left < 1 || KVN[key] !== n || !cfg() ? ok : new Promise(r => setTimeout(r, 1500)).then(() => KVN[key] === n ? go(left - 1) : false));
+        return go(120); };
+    const kvPut = (key, obj) => { const c = cfg(); if(!c) return Promise.resolve(false);
         return fetch(rest(c) + 'club_kv?on_conflict=household,key', {method: 'POST', headers: Object.assign(hdr(c), {Prefer: 'resolution=merge-duplicates,return=minimal'}),
             body: JSON.stringify([{household: c.hh, key, value: JSON.stringify(obj), updated_at: Date.now(), updated_by: me()}])}).then(r => r.ok).catch(() => false); };
     const kvList = prefix => { const c = cfg(); if(!c) return Promise.resolve([]);

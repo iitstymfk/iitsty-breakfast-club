@@ -923,7 +923,9 @@ function loadSave(key){
 function slotInfo(n){try{const j=JSON.parse(localStorage.getItem(slotKey(n)));if(j&&j.rods)return{lvl:j.lvl||1,money:j.money||0,caught:j.caught||0,days:j.days||0,prestige:j.prestige||0}}catch(e){}return null}
 S=loadSave(SAVE_KEY);
 try{const j=JSON.parse(localStorage.getItem(SET_KEY));if(j)SET=Object.assign(defSet(),j)}catch(e){}
-let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}},300)}
+let saveT=0;function saveNow(){clearTimeout(saveT);saveT=0;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}function save(){if(saveT<0)return;clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
+/* closing the app right after a catch: write the waiting save first */
+addEventListener('pagehide',()=>{if(saveT>0)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT>0)saveNow()});
 function saveSet(){try{localStorage.setItem(SET_KEY,JSON.stringify(SET))}catch(e){}}
 
 /* >>> c_audio.js */
@@ -3577,7 +3579,7 @@ $('setbody').addEventListener('input',e=>{const k=e.target.dataset.sl;if(!k)retu
 $('setbody').addEventListener('change',e=>{const k=e.target.dataset.sel;if(!k)return;SET[k]=+e.target.value;saveSet();if(k==='quality')resize();if(k==='cb')applyCB()});
 $('setbody').addEventListener('click',e=>{
   const t=e.target.closest('[data-tg]');if(t){const k=t.dataset.tg;SET[k]=SET[k]?0:1;t.classList.toggle('on',!!SET[k]);saveSet();sfx.click();return}
-  if(e.target.id==='resetSave'&&confirm('Delete ALL progress and start over?')){try{localStorage.removeItem(SAVE_KEY)}catch(x){}location.reload()}
+  if(e.target.id==='resetSave'&&confirm('Delete ALL progress and start over?')){clearTimeout(saveT);saveT=-1;try{localStorage.removeItem(SAVE_KEY)}catch(x){}location.reload()}
 });
 $('setClose').onclick=closeSettings;
 
@@ -4855,8 +4857,8 @@ function aqHdr(c){const h={apikey:c.key,'Content-Type':'application/json'};if(/^
 const aqRest=c=>c.url.replace(/\/+$/,'')+'/rest/v1/';
 const aqName=s=>lsg(s==='p2'?'householdNameP2':'householdNameP1')||(s==='p2'?'Player 2':'Player 1');
 function aqS(){return S.aq||(S.aq={fish:[],claim:-1,ms:{}})}
-function aqPush(){const c=aqCfg();if(!c)return;fetch(aqRest(c)+'club_kv?on_conflict=household,key',{method:'POST',headers:Object.assign(aqHdr(c),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify([{household:c.hh,key:'rl_aq_'+aqMe(),value:JSON.stringify({nm:aqName(aqMe()),fish:aqS().fish}),updated_at:Date.now(),updated_by:aqMe()}])}).then(r=>{AQ.ok=r.ok}).catch(()=>{AQ.ok=false})}
-function aqPull(){const c=aqCfg();if(!c||AQ.busy)return;AQ.busy=true;AQ.ts=Date.now();
+function aqPush(){const c=aqCfg();if(!c)return;fetch(aqRest(c)+'club_kv?on_conflict=household,key',{method:'POST',headers:Object.assign(aqHdr(c),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify([{household:c.hh,key:'rl_aq_'+aqMe(),value:JSON.stringify({nm:aqName(aqMe()),fish:aqS().fish}),updated_at:Date.now(),updated_by:aqMe()}])}).then(r=>{AQ.ok=r.ok;AQ.unsent=!r.ok}).catch(()=>{AQ.ok=false;AQ.unsent=true})}
+function aqPull(){const c=aqCfg();if(!c||AQ.busy)return;if(AQ.unsent)aqPush();AQ.busy=true;AQ.ts=Date.now();
   fetch(aqRest(c)+'club_kv?household=eq.'+encodeURIComponent(c.hh)+'&key=eq.rl_aq_'+aqOther()+'&select=value',{headers:aqHdr(c)}).then(r=>r.json()).then(j=>{AQ.ok=true;if(j&&j[0]){try{const v=JSON.parse(j[0].value);AQ.other=(v.fish||[]).filter(f=>FID[f.id]);AQ.nm=String(v.nm||aqName(aqOther())).replace(/[<>&"'`\\]/g,'').slice(0,24)}catch(e){}}}).catch(()=>{AQ.ok=false}).then(()=>{AQ.busy=false})}
 const escH=x=>String(x==null?'':x).replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
 const aqAll=()=>aqS().fish.map(f=>Object.assign({mine:1},f)).concat(AQ.other.map(f=>Object.assign({mine:0},f)));

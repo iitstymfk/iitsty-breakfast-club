@@ -59,7 +59,9 @@ var cfg=function(){var c=jget("fx_sync_cfg",null);return c&&c.url&&c.key&&c.hh?c
 function hdr(c){var h={apikey:c.key,"Content-Type":"application/json"};if(/^eyJ/.test(c.key))h.Authorization="Bearer "+c.key;return h}
 function rest(c){return c.url.replace(/\/+$/,"")+"/rest/v1/"}
 function kvGet(key){var c=cfg();if(!c)return Promise.resolve(null);return fetch(rest(c)+"club_kv?select=value&household=eq."+encodeURIComponent(c.hh)+"&key=eq."+encodeURIComponent(key),{headers:hdr(c),cache:"no-store"}).then(function(r){return r.ok?r.json():[]}).then(function(x){if(!x[0])return null;try{return JSON.parse(x[0].value)}catch(e){return null}}).catch(function(){return undefined})}
-function kvSet(key,obj){var c=cfg();if(!c)return Promise.resolve(false);return fetch(rest(c)+"club_kv?on_conflict=household,key",{method:"POST",headers:Object.assign(hdr(c),{Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify([{household:c.hh,key:key,value:JSON.stringify(obj),updated_at:Date.now(),updated_by:me()}])}).then(function(r){return r.ok}).catch(function(){return false})}
+/* a move that fails to upload (bad signal) is tried again until it gets through or a newer one replaces it; before, the game hung on both phones */
+var KVN={};function kvSet(key,obj){var n=KVN[key]=(KVN[key]||0)+1;function go(left){return kvPut(key,obj).then(function(ok){if(ok||left<1||KVN[key]!==n||!cfg())return ok;return new Promise(function(r){setTimeout(r,1500)}).then(function(){return KVN[key]===n?go(left-1):false})})}return go(120)}
+function kvPut(key,obj){var c=cfg();if(!c)return Promise.resolve(false);return fetch(rest(c)+"club_kv?on_conflict=household,key",{method:"POST",headers:Object.assign(hdr(c),{Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify([{household:c.hh,key:key,value:JSON.stringify(obj),updated_at:Date.now(),updated_by:me()}])}).then(function(r){return r.ok}).catch(function(){return false})}
 if(/[?&]arc=1/.test(location.search))document.body.classList.add("arc");
 var AC=null;function tone(f,d,t,v,s){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();var o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type=t||"triangle";o.frequency.setValueAtTime(f,n);if(s)o.frequency.exponentialRampToValueAtTime(s,n+d);g.gain.setValueAtTime(v||.06,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(n+d+.02)}catch(e){}}
 function ok(){[523,659,784].forEach(function(f,i){setTimeout(function(){tone(f,.18,"triangle",.07)},i*110)})}
@@ -180,8 +182,8 @@ function wire(p,r,room){
  if(p.t==="word"){$("#go").onclick=function(){if($("#wi").value.trim().toUpperCase()===p.word)ansOK();else fail()};$("#wi").onkeydown=function(e){if(e.key==="Enter")$("#go").click()}}
  if(p.t==="clock"){var h=12,m=0;mainEl.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){tone(450,.05,"square",.04);if(b.dataset.d==="h"){h=((h-1+ +b.dataset.v+12)%12)+1}else{m=(m+ +b.dataset.v+60)%60}$("#dh").textContent=h;$("#dm").textContent=("0"+m).slice(-2)}});$("#go").onclick=function(){if(h===p.h&&m===p.m)ansOK();else fail()}}
 }
-function fail(){bad();G.wrong++;var pz=$("#pz");pz.classList.remove("shake");void pz.offsetWidth;pz.classList.add("shake");input=[];setTimeout(function(){draw()},450);if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}}
-function solved(){ok();G.cur++;G.done=G.cur;push();var pz=$("#pz");if(pz)pz.classList.add("ok");setTimeout(function(){G.cur>=G.pz.length?finish():draw()},700)}
+function fail(){if(G.busy)return;bad();G.wrong++;var pz=$("#pz");pz.classList.remove("shake");void pz.offsetWidth;pz.classList.add("shake");input=[];var g0=G;setTimeout(function(){if(G===g0&&!G.busy)draw()},450);if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}}
+function solved(){if(G.busy)return;G.busy=1;/* a double tap used to skip the next puzzle */ok();G.cur++;G.done=G.cur;push();var pz=$("#pz");if(pz)pz.classList.add("ok");var g0=G;setTimeout(function(){if(G!==g0)return;G.busy=0;G.cur>=G.pz.length?finish():draw()},700)}
 function hint(p){
  G.hints++;G.t0-=30000;tone(660,.12,"sine",.05);var hn=$("#hn");var m;
  if(p.t==="colors")m="Four candles, left to right. Say each color out loud.";

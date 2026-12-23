@@ -36409,7 +36409,14 @@ body.ddx-reduce #start-screen h1.title-font:first-of-type{animation:none}
         return fetch(rest(c) + "club_kv?select=value,updated_at&household=eq." + encodeURIComponent(c.hh) + "&key=eq." + encodeURIComponent(key), { headers: hdr(c), cache: "no-store" })
             .then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) { if (!rows[0]) return null; try { var v = JSON.parse(rows[0].value); v.__t = rows[0].updated_at; return v; } catch (e) { return null; } }).catch(function () { return null; });
     }
+    /* co-op room rows are tried again after a bad signal (until a newer one replaces them), so a lost choice can't hang the room */
+    var KVN = {};
     function kvSet(key, obj) {
+        var n = KVN[key] = (KVN[key] || 0) + 1;
+        function go(left) { return kvPut(key, obj).then(function (ok) { if (ok || left < 1 || KVN[key] !== n || !cfg()) return ok; return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return KVN[key] === n ? go(left - 1) : false; }); }); }
+        return go(/^dd_room_/.test(key) ? 120 : 0);
+    }
+    function kvPut(key, obj) {
         var c = cfg(); if (!c) return Promise.resolve(false);
         return fetch(rest(c) + "club_kv?on_conflict=household,key", { method: "POST", headers: Object.assign(hdr(c), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ household: c.hh, key: key, value: JSON.stringify(obj), updated_at: Date.now(), updated_by: me() }]) })
             .then(function (r) { return r.ok; }).catch(function () { return false; });

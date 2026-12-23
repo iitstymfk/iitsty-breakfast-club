@@ -1,7 +1,7 @@
 /* Iitstys Breakfast Club: offline support.
    Bump CACHE_VERSION whenever you upload new files so phones refresh their saved copy.
    (Synced photos and videos are not kept here; they live in the app's own photo storage.) */
-const CACHE_VERSION = "v169";
+const CACHE_VERSION = "v170";
 const CACHE = "breakfast-club-" + CACHE_VERSION;
 /* game art lives in its own cache that survives build bumps (served instantly, refreshed in the background) */
 const IMG = "breakfast-club-img";
@@ -29,7 +29,19 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("breakfast-club-") && k !== CACHE && k !== IMG).map((k) => caches.delete(k))))
+      .then(async (keys) => {
+        const old = keys.filter((k) => k.startsWith("breakfast-club-") && k !== CACHE && k !== IMG);
+        /* keep the games that were already saved for offline use: every update used to throw them away until the next visit online.
+           Pages and scripts are always fetched fresh when online, so an older copy is only ever seen offline. */
+        const now = await caches.open(CACHE);
+        for (const k of old) {
+          const o = await caches.open(k);
+          for (const r of await o.keys()) {
+            if (/\.(html|js)$/.test(new URL(r.url).pathname) && !(await now.match(r))) { const c = await o.match(r); if (c) await now.put(r, c).catch(() => {}); }
+          }
+          await caches.delete(k);
+        }
+      })
       .then(() => self.clients.claim())
   );
 });
@@ -72,7 +84,7 @@ self.addEventListener("fetch", (event) => {
   // Everything else: saved copy first, then network (and save it for next time).
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      if (res.status === 200) { /* a part of a video (206) can't be stored */ const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }))
   );

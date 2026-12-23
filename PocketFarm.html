@@ -708,7 +708,7 @@ function shorten(){const t=now();
  Object.keys(G.nb.help||{}).forEach(k=>{if(G.nb.help[k]>t)G.nb.help[k]=Math.min(G.nb.help[k],t+du(90))});
  if(G.visNext>t)G.visNext=Math.min(G.visNext,t+du(240));
  if(G.shopNext>t)G.shopNext=Math.min(G.shopNext,t+du(20))}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+let wiped=0;function save(){if(wiped)return;try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
 const du=s=>Math.max(3,Math.round(s*(G.set.fast?.07:1)));
 const inc=(k,n=1)=>G.st[k]=(G.st[k]||0)+n;
 const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=fl(s/3600),m=fl(s%3600/60),ss=s%60;return h?`${h}h ${m}m`:`${m}:${String(ss).padStart(2,'0')}`};
@@ -1103,7 +1103,7 @@ ACT.dec=()=>open('dec');
 ACT.decor=k=>{const d=DC.find(x=>x[0]==k);if(!d||G.coins<d[3]||G.lv<d[4]||G.decor.includes(k))return;G.coins-=d[3];G.decor.push(k);drawDecor();snd('lvl');refresh()};
 ACT.cos=k=>{const[g,id]=k.split(':'),it=COS[g].find(x=>x[0]==id);if(!G.own.includes(id)){if(G.coins<it[3])return toast('Not enough coins',1);G.coins-=it[3];G.own.push(id)}G.eq[g]=id;look();if(g=='hat')penRows();snd('pop');refresh()};
 ACT.set=k=>{G.set[k]=G.set[k]?0:1;if(k=='art3d'){save();toast(G.set.art3d?'3D-style art on':'Original art on');setTimeout(()=>location.reload(),350);return}if(k=='fast')toast(G.set.fast?'Quick timers on for new timers':'Normal timers');paint();save()};
-ACT.reset=()=>{if(!S.cur.rs){S.cur.rs=1;return paint()}try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
+ACT.reset=()=>{if(!S.cur.rs){S.cur.rs=1;return paint()}wiped=1;/* or leaving the page saves the old farm again */try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
 // games / daily
 ACT.game=k=>{const g=GAMES[k];if(!g)return;if((G.cd[k]||0)>now())return toast('Come back soon!');open('game',{k});g.i()};
 ACT.go=()=>GM&&GM();
