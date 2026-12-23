@@ -12344,10 +12344,10 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
         const n = normName(ing); if (n.length < 3) return false;
         return P.some((x) => { const p = normName(x.name); return p.length >= 3 && (n.includes(p) || p.includes(n)); });
     }
-    function addRecipeItems(ings) {
+    function addRecipeItems(ings, all) {   // all = add every one (What can I make? already checked the pantry)
         const P = pantry(), list = window.getStoredGroceries().slice(), skipped = []; let added = 0;
         ings.forEach((i) => {
-            if (inPantry(i, P)) { skipped.push(i); return; }
+            if (!all && inPantry(i, P)) { skipped.push(i); return; }
             const storeName = window.getStoreItemName(i); if (!storeName) return; // e.g. water / ice are never added
             list.push({ category: window.categorizeIngredient(i), item: storeName, done: false }); added++;
         });
@@ -12607,6 +12607,7 @@ window.BXEMO={has:function(e){return !!body(e);},svg:function(e,size){var b=body
         if (!m) return 0; const v = parseFloat(m[2] || m[1]), u = m[3].toLowerCase();
         return Math.round(/^h/.test(u) ? v * 3600 : /^m/.test(u) ? v * 60 : v);
     }
+    X.openCook = (id) => openCook(id);
     function openCook(id) {
         const r = byId(id); if (!r) return;
         const steps = r.directions && r.directions.length ? r.directions : ["This recipe has no saved directions yet — edit it to add some."];
@@ -14274,7 +14275,7 @@ function fxNutEstimate(lines) {
     // skip things like "water" and "ice" when sending a recipe to the grocery list
     if (typeof X.addRecipeItems === "function") {
         const ari = X.addRecipeItems;
-        X.addRecipeItems = function (ings) { return ari((ings || []).filter((i) => { const s = storeItem(i); return !(s && s.skip); })); };
+        X.addRecipeItems = function (ings, all) { return ari((ings || []).filter((i) => { const s = storeItem(i); return !(s && s.skip); }), all); };
     }
     const _aitg = window.addIngredientsToGrocery;
     window.addIngredientsToGrocery = function (title, id) {
@@ -22782,6 +22783,118 @@ setInterval(function(){try{var g=$(".fx-achgrid");if(!g||$("#bc-wrapcard"))retur
  card.parentNode.insertBefore(d,card);d.querySelectorAll("[data-w]").forEach(function(b){b.onclick=function(){window.bcWrapped(+b.dataset.w)}})}catch(e){}},900);
 /* gentle nudge: Sunday evening or Monday, once per week */
 setTimeout(function(){try{var d=new Date(),mon=iso(monday(d.getDay()===1?-1:0));if((d.getDay()===0&&d.getHours()>=18||d.getDay()===1)&&localStorage.getItem("bc_wrap_nudge")!==mon){localStorage.setItem("bc_wrap_nudge",mon);window.fxToast&&fxToast("📼 Your Weekly Wrapped is ready — open the Club tab!",{ms:6000})}}catch(e){}},9000);
+})();
+</script>
+<script id="bc-canmake">
+/* ===== Build 172: "What can I make?" (Recipes tab). Matches the pantry against every recipe on this phone; nothing is sent anywhere
+   unless "Look online" is tapped (that opens a normal web search with the ingredients). ===== */
+(function () {
+    "use strict";
+    const X = window.__fxCore; if (!X) return;
+    const { $, ls, lsSet, jget, jset, esc, fxToast, openSheet, closeSheet, sfx, rid } = X;
+    /* words that belong together: "peanut butter" is not butter, "bell pepper" is not black pepper */
+    const JOIN = ["peanut butter", "almond butter", "cream cheese", "cottage cheese", "sour cream", "heavy cream", "ice cream", "coconut milk", "almond milk", "oat milk", "condensed milk", "soy sauce", "fish sauce", "hot sauce", "tomato sauce", "tomato paste", "pizza sauce", "bbq sauce", "buffalo sauce", "teriyaki sauce", "enchilada sauce", "hoisin sauce", "worcestershire sauce", "pasta sauce", "rice vinegar", "red wine vinegar", "apple cider vinegar", "balsamic vinegar", "sweet potato", "green onion", "green bean", "bell pepper", "black pepper", "red pepper flake", "lemon pepper", "baking soda", "baking powder", "baking mix", "chili powder", "garlic powder", "onion powder", "chipotle powder", "curry powder", "curry paste", "cocoa powder", "protein powder", "egg noodle", "egg white", "rice cake", "rice noodle", "tortilla chip", "pita chip", "chocolate chip", "chicken broth", "beef broth", "vegetable broth", "chicken sausage", "italian sausage", "breakfast sausage", "lemon juice", "lime juice", "orange juice", "water chestnut", "spaghetti squash", "snap pea", "chia seed", "poppy seed", "sesame seed", "pumpkin seed", "sesame oil", "maple syrup", "brown sugar", "powdered sugar", "pizza dough", "beef jerky", "hash brown", "taco seasoning", "italian seasoning", "ranch seasoning", "cajun seasoning", "jerk seasoning", "bagel seasoning", "fresh ginger", "coleslaw mix", "caesar dressing", "ranch dressing", "corn tortilla", "butter lettuce", "salsa verde", "artichoke heart", "black bean", "kidney bean", "cannellini bean", "pinto bean", "refried bean", "roasted red pepper", "cold brew", "pork chop", "pork tenderloin", "canadian bacon", "english muffin", "brussels sprout", "stir fry vegetable", "vanilla extract", "deli turkey"];
+    const ALIAS = [[/\bhamburger meat\b/g, "ground beef"], [/\bmayonnaise\b/g, "mayo"], [/\bscallions?\b/g, "green onion"], [/\bgarbanzo( beans?)?\b/g, "chickpea"], [/\b(barbecue|barbeque|bar-b-q) sauce\b/g, "bbq sauce"], [/\bstock\b/g, "broth"], [/\b(ketchup|catsup)\b/g, "ketchup"], [/\b(sweet|green|red|yellow|orange) peppers?\b/g, "bell pepper"], [/\bcoriander leaves\b/g, "cilantro"], [/\b(vegetable|canola|olive|avocado|cooking|sunflower|corn) oil\b/g, "oil"], [/\b(all-purpose|all purpose|plain|white) flour\b/g, "flour"], [/\b(marinara|spaghetti|pasta) sauce\b/g, "marinara"], [/\bbalsamic( vinegar)?\b/g, "balsamic vinegar"], [/\bhoisin( sauce)?\b/g, "hoisin sauce"], [/\bworcestershire( sauce)?\b/g, "worcestershire sauce"], [/\bstir-fry\b/g, "stir fry"], [/\b(red|chili) pepper flakes\b/g, "red pepper flake"], [/\bmac(aroni)? (and|&|n) cheese\b/g, "boxed macncheese"], [/\bhalf (and|&) half\b/g, "half-and-half"], [/\b(ground|cracked) (black )?pepper\b/g, "black pepper"], [/\b(salt)(,| and| &) (black )?pepper\b/g, "salt and black pepper"], [/\bgreek yoghurt\b/g, "greek yogurt"], [/\byoghurt\b/g, "yogurt"]];
+    const DROP = new Set("cup cups tbsp tablespoon tablespoons tsp teaspoon teaspoons oz ounce ounces lb lbs pound pounds g gram grams kg ml l can cans jar jars bag bags box boxes bottle bottles carton cartons pack packs package packages bunch bunches head heads slice slices clove cloves stalk stalks leaf leaves floret florets fillet fillets breast breasts thigh thighs drumstick drumsticks wing wings strip strips stick sticks scoop scoops handful pinch dash piece pieces wedge wedges cutlet cutlets of a an the some my large small medium big mini baby fresh frozen cooked raw dried canned shredded grated diced sliced chopped minced crushed ground lean extra firm boneless skinless grilled rotisserie smoked hard boiled plain light low fat sodium reduced nonfat whole wheat yellow white red jasmine basmati brown long grain instant rolled old fashioned unsalted salted kosher sea virgin cherry grape roma vine hass russet gold dijon organic leftover half gallon dozen loaf container tub liquid thin thick more about each".split(" "));
+    const KIND = { cheese: "cheddar mozzarella parmesan provolone swiss american colby pepperjack", pasta: "spaghetti penne rotini linguine fettuccine orzo elbow macaroni rigatoni lasagna ziti farfalle noodle egg_noodle", noodle: "spaghetti linguine fettuccine egg_noodle ramen", bread: "sourdough toast", steak: "sirloin flank ribeye", fish: "salmon cod tilapia halibut", sausage: "chicken_sausage italian_sausage breakfast_sausage", broth: "chicken_broth beef_broth vegetable_broth", berry: "blueberry strawberry raspberry blackberry", bean: "black_bean kidney_bean cannellini_bean pinto_bean", lettuce: "romaine green butter_lettuce", egg: "egg_white", bun: "brioche roll", tortilla: "corn_tortilla", vinegar: "rice_vinegar red_wine_vinegar apple_cider_vinegar balsamic_vinegar", nut: "almond walnut pecan cashew peanut", lemon: "lemon_juice", lime: "lime_juice", mustard: "dijon", turkey: "deli_turkey", vegetable: "stir_fry_vegetable", potato: "hash_brown" };
+    Object.keys(KIND).forEach((k) => { KIND[k] = new Set(KIND[k].split(" ")); });
+    const BASICS = new Set("salt black_pepper oil water ice sugar garlic_powder onion_powder oregano basil thyme paprika cumin cinnamon italian_seasoning red_pepper_flake chili_powder rosemary turmeric sage".split(" "));
+    const one = (w) => w.length < 4 || /(ss|us|is)$/.test(w) ? w : /leaves$/.test(w) ? "leaf" : /ies$/.test(w) ? w.slice(0, -3) + "y" : /(ches|shes|xes|sses|zes|oes)$/.test(w) ? w.slice(0, -2) : /s$/.test(w) ? w.slice(0, -1) : w;
+    const memo = new Map();
+    /* "1/2 cup shredded cheddar cheese" -> [["cheddar"]]; "Salt and pepper" -> [["salt"], ["black_pepper"]] */
+    function names(text) {
+        const key = String(text || ""); if (memo.has(key)) return memo.get(key);
+        let s = key.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, " ");
+        ALIAS.forEach(([a, b]) => { s = s.replace(a, b); });
+        s = s.split(",")[0].replace(/[^a-z&\- ]/g, " ");
+        const out = s.split(/ and | & | or |\/|&/).map((p) => {
+            let t = " " + p.replace(/-/g, " ").split(/\s+/).filter(Boolean).map(one).join(" ") + " ";
+            JOIN.forEach((j) => { t = t.split(" " + j + " ").join(" " + j.replace(/ /g, "_") + " "); });
+            const all = t.trim().split(/\s+/).filter(Boolean);
+            let w = all.filter((x) => !DROP.has(x)); if (!w.length) w = all.slice(-1);
+            if (w.length > 1 && w[w.length - 1] === "cheese") w = w.slice(0, -1);
+            return w;
+        }).filter((w) => w.length && w[0]);
+        const uniq = []; out.forEach((w) => { if (!uniq.some((u) => u.join() === w.join())) uniq.push(w); });
+        memo.set(key, uniq); return uniq;
+    }
+    function same(ing, have) {
+        const a = ing[ing.length - 1], b = have[have.length - 1];
+        if (ing.length === have.length && ing.every((x, i) => x === have[i])) return true;
+        if (a === b) return have.every((x) => ing.includes(x)) || ing.every((x) => have.includes(x));
+        if (have.length === 1 && KIND[b]) return KIND[b].has(a) || ing.some((x) => KIND[b].has(x));
+        return false;
+    }
+    /* what this recipe has / is missing. "salt and pepper" needs both, "x or y" needs either */
+    function check(text, H, basics) {
+        const N = names(text); if (!N.length) return { ok: true, basic: true };
+        const hit = (n) => H.find((h) => h.n.some((p) => same(n, p))), base = (n) => n.length === 1 && BASICS.has(n[0]);
+        const by = [], either = / or |\//.test(String(text).replace(/\d\s*\/\s*\d/g, ""));
+        const r = N.map((n) => { const h = hit(n); if (h) { by.push(h); return true; } return basics && base(n); });
+        return { ok: either ? r.some(Boolean) : r.every(Boolean), by, basic: !by.length && N.every(base) };
+    }
+    function rank(recipes, H, basics, fav) {
+        return recipes.map((r) => {
+            const miss = [], used = new Set(); let n = 0;
+            (r.ingredients || []).forEach((i) => { const c = check(i, H, basics); if (c.ok) { c.by && c.by.forEach((h) => used.add(h)); } else miss.push(i); if (!c.basic) n++; });
+            return { r, miss, used: [...used], need: n, soon: [...used].filter((h) => h.soon).length, fav: fav(r) };
+        }).filter((x) => x.used.length && (x.r.ingredients || []).length && (x.miss.length <= 1 || x.used.length >= x.miss.length))
+          .sort((a, b) => a.miss.length - b.miss.length || b.soon - a.soon || b.used.length - a.used.length || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.r.title.localeCompare(b.r.title));
+    }
+    window.__bcCanMake = { names, same, check, rank };
+
+    const css = document.createElement("style");
+    css.textContent = `.cm-open{width:100%;margin-bottom:14px;background:#2e7d32}.cm-chip{background:rgba(46,125,50,.2);border:1px solid #43a047;color:var(--text-main,inherit);border-radius:20px;padding:7px 12px;font-size:.84rem;cursor:pointer}.cm-chip.off{background:transparent;border-color:var(--border);opacity:.6;text-decoration:line-through}.cm-chip.soon{border-color:#ff9800}.cm-r{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px}.cm-r b{display:block;font-size:.98rem}.cm-r small{opacity:.8}.cm-ok{color:#4caf50;font-weight:700}.cm-miss{margin-top:4px;font-size:.85rem}.cm-h{font-weight:800;margin:16px 0 2px}`;
+    document.head.appendChild(css);
+
+    function openIt() {
+        const P = jget("fx_pantry", []).filter((p) => p && p.name && p.stock !== "out");
+        const now = Date.now(), off = new Set(); let extra = [], cat = "", show = 12;
+        let basics = ls("bc_cm_basics", "1") === "1";
+        const soon = (p) => !!p.exp && (new Date(p.exp + "T23:59:59") - now) / 864e5 <= 3 && new Date(p.exp + "T23:59:59") >= now;
+        const el = openSheet("🥫 What can I make?", `<div class="card-desc">Tap anything you don't want to use tonight.</div><div class="fx-chips" id="cm-have"></div>
+            <div class="form-row" style="margin-top:10px"><div class="form-group"><input type="text" id="cm-add" placeholder="Also have: chicken, rice, eggs"></div><button class="btn-action" id="cm-go">Add</button></div>
+            <label style="display:flex;gap:8px;align-items:center;font-size:.86rem;margin:4px 0 10px"><input type="checkbox" id="cm-basic" style="width:auto;flex:none;margin:0" ${basics ? "checked" : ""}> I have salt, pepper, oil, sugar and common dried spices</label>
+            <select id="cm-cat" aria-label="Which meal"><option value="">Any meal</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option><option>EZ Prep</option></select>
+            <div id="cm-out"></div>`);
+        const q = (s) => el.querySelector(s);
+        const all = () => P.map((p) => ({ id: p.id, name: p.name, soon: soon(p), n: names(p.name) })).concat(extra);
+        const have = () => all().filter((h) => !off.has(h.id));
+        const isFav = (r) => { try { return !!window.__isFav(r); } catch (e) { return false; } };
+        let L = [];
+        function draw() {
+            const A = all();
+            q("#cm-have").innerHTML = A.length ? A.map((h) => `<button class="cm-chip${off.has(h.id) ? " off" : ""}${h.soon ? " soon" : ""}" data-h="${esc(h.id)}" aria-pressed="${!off.has(h.id)}">${h.soon ? "⏰ " : ""}${esc(h.name)}</button>`).join("") : `<span class="card-desc">Your pantry is empty. Type what you have below.</span>`;
+            const H = have(); L = H.length ? rank(window.getAllRecipes().filter((r) => !cat || r.category === cat), H, basics, isFav) : [];
+            const card = (x, i) => `<div class="cm-r"><b>${x.fav ? "⭐ " : ""}${esc(x.r.title)}</b><small>${esc([x.r.category, x.r.time ? x.r.time + " min" : "", x.r.calories].filter(Boolean).join(" · "))}</small>
+                <div class="cm-miss">${x.miss.length ? "Need: " + x.miss.map(esc).join(" · ") : `<span class="cm-ok">You have everything</span>`}</div>
+                <div class="fx-btnrow"><button class="btn-action" data-ck="${i}" style="background:#ef6c00">👩‍🍳 Cook</button>${x.miss.length ? `<button class="btn-action" data-buy="${i}" style="background:#1976d2">🛒 Add what I need</button>` : ""}</div></div>`;
+            const group = (t, f) => { const g = L.slice(0, show).map((x, i) => [x, i]).filter(([x]) => f(x)); return g.length ? `<div class="cm-h">${t}</div>` + g.map(([x, i]) => card(x, i)).join("") : ""; };
+            q("#cm-out").innerHTML = (L.length ? group("✅ Ready to make", (x) => !x.miss.length) + group("🛒 Missing 1 or 2 things", (x) => x.miss.length && x.miss.length < 3) + group("Missing a bit more", (x) => x.miss.length > 2) : H.length ? `<p class="card-desc" style="margin-top:12px">Nothing in your recipes is close. Add a few more things, or look online.</p>` : "")
+                + (L.length > show ? `<button class="btn-action" id="cm-more" style="width:100%;margin-top:10px;background:#455a64">Show more (${L.length - show})</button>` : "")
+                + (H.length ? `<button class="btn-action" id="cm-web" style="width:100%;margin-top:14px;background:#00838f">🔎 Look online</button><div class="card-desc" style="margin-top:6px">Opens a web search with your ingredients. Like one? Copy its link and paste it into 🔗 Import on the Recipes tab.</div>` : "");
+        }
+        function add() {
+            const v = q("#cm-add").value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean); if (!v.length) return;
+            v.forEach((name) => { if (!all().some((h) => h.name.toLowerCase() === name.toLowerCase())) extra.push({ id: "x" + rid(), name, n: names(name), soon: false }); });
+            q("#cm-add").value = ""; draw();
+        }
+        q("#cm-go").onclick = add; q("#cm-add").addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+        q("#cm-basic").onchange = (e) => { basics = e.target.checked; lsSet("bc_cm_basics", basics ? "1" : "0"); draw(); };
+        q("#cm-cat").onchange = (e) => { cat = e.target.value; show = 12; draw(); };
+        el.addEventListener("click", (e) => {
+            const b = e.target.closest("button"); if (!b) return;
+            if (b.dataset.h) { off.has(b.dataset.h) ? off.delete(b.dataset.h) : off.add(b.dataset.h); show = 12; draw(); }
+            else if (b.dataset.ck) { const id = L[+b.dataset.ck].r.id; closeSheet(); X.openCook(id); }
+            else if (b.dataset.buy) { const r = X.addRecipeItems(L[+b.dataset.buy].miss, true); fxToast(`🛒 Added ${r.added} item${r.added === 1 ? "" : "s"} to your grocery list`, { cls: "good" }); sfx("coin"); b.disabled = true; b.textContent = "✅ On the list"; }
+            else if (b.id === "cm-more") { show += 12; draw(); }
+            else if (b.id === "cm-web") window.open("https://www.google.com/search?q=" + encodeURIComponent("recipe with " + have().slice(0, 8).map((h) => h.name).join(", ")), "_blank", "noopener");
+        });
+        draw();
+    }
+    window.__bcOpenCanMake = openIt;
+    const view = $("view-recipes");
+    if (view) { const b = document.createElement("button"); b.className = "btn-action cm-open"; b.id = "cm-open"; b.textContent = "🥫 What can I make?"; b.onclick = openIt; view.insertBefore(b, view.firstChild); }
 })();
 </script>
 </body>
