@@ -11,8 +11,8 @@
 <style>
 :root{--paper:#fff7e0;--paper2:#f6e4b8;--paper3:#ecd49b;--ink:#4a2f14;--mut:#8a6a3e;--gold:#ffc83d;--barn:#e0533a;--water:#3ba7e6;--grn:#5cb82e;
   --wood:#c98b4a;--wood2:#a5652e;--woodD:#6e3f17;--g1:#8fd16a;--g2:#7fc45a;--g3:#6fb24c;--sky:#bfe6f7;--soil:#8a5630;--soil2:#6a3f1f;--path:#e6c78f;--path2:#cfa868}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#4a3827;--paper2:#3b2c1d;--paper3:#5a4430;--ink:#fbecd0;--mut:#d6bf98}}
-:root[data-theme="dark"]{--paper:#4a3827;--paper2:#3b2c1d;--paper3:#5a4430;--ink:#fbecd0;--mut:#d6bf98}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#4a3827;--paper2:#3b2c1d;--paper3:#5a4430;--ink:#fbecd0;--h3:#ffcf8a;--mut:#d6bf98}}
+:root[data-theme="dark"]{--paper:#4a3827;--paper2:#3b2c1d;--paper3:#5a4430;--ink:#fbecd0;--h3:#ffcf8a;--mut:#d6bf98}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{font:800 14px/1.3 Nunito,system-ui,sans-serif;color:var(--ink);background:var(--g1);display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:100vh;height:100dvh}
@@ -21,7 +21,7 @@ body[data-th="winter"]{--g1:#eef6fb;--g2:#dfeef7;--g3:#cfe2ef;--sky:#dcecf6}
 body[data-th="blossom"]{--g1:#a8d878;--g2:#99cc6a;--g3:#f2b6cf;--sky:#fbe3ee}
 body[data-th="sunset"]{--g1:#9bc05a;--g2:#8fb24e;--g3:#7f9f42;--sky:#ffc89a}
 h2,h3,.f,.pill,.btn,.toast,.fl,.lb,.slot,#dk button,.ch,.qp,.tabs button,.bub b,.fbar button,.badge{font-family:Fredoka,'Trebuchet MS',sans-serif;font-weight:700}
-h2{margin:0;font-size:21px}h3{margin:16px 0 6px;font-size:16px;color:var(--woodD)}
+h2{margin:0;font-size:21px}h3{margin:16px 0 6px;font-size:16px;color:var(--h3,var(--woodD))}
 p{margin:6px 0}.mut{color:var(--mut);font-size:13px}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 button:disabled{opacity:.5;pointer-events:none}
@@ -58,7 +58,12 @@ button:disabled{opacity:.5;pointer-events:none}
 #jmp button{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff8e6,#f2d9a2);border:3px solid var(--woodD);font-size:19px;box-shadow:0 3px 0 #0004}
 #jmp button:active{transform:translateY(2px);box-shadow:0 1px 0 #0004}
 svg.art{display:block;overflow:visible}
-.shd{fill:#1f3d10;opacity:.2}
+/* 2026-12-23 graphics pass: these sit on light plates in both themes, so their text stays dark (in dark mode the coins were cream on cream) */
+.ib,.pill,.bub b,#vs b,.bd.lk .lb{color:#4a2f14}
+#world::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:soft-light;background:radial-gradient(340px 240px at 22% 12%,#fff8,transparent 70%),radial-gradient(300px 260px at 82% 34%,#fff6,transparent 70%),radial-gradient(360px 260px at 26% 62%,#fff5,transparent 70%),radial-gradient(320px 220px at 78% 84%,#fff6,transparent 70%),linear-gradient(115deg,#fff3,#0000 40%,#0002 75%,#0003)}
+#lamps{position:absolute;inset:0;pointer-events:none;z-index:7;opacity:var(--lamp,0);transition:opacity 1.5s;mix-blend-mode:screen;overflow:hidden}
+#lamps i{position:absolute;width:190px;height:190px;margin:-95px 0 0 -95px;border-radius:50%;background:radial-gradient(circle,#ffb347aa,#ff9a2e4d 34%,#0000 70%)}
+.shd{fill:#1f3d10;opacity:.26}
 .win{fill:#bfe6f7;transition:fill 1.5s}
 body.nt .win{fill:#ffd66b}
 .blades{animation:spin 8s linear infinite}
@@ -843,7 +848,7 @@ function buildWorld(){let h=ART.background(WW,WH,ROAD)+'<div id="gw"></div><div 
  h+=`<div id="fbar"></div><div id="fld"></div><div id="dcs"></div><div id="vs" data-a="vis" style="left:504px;top:790px"></div>`;
  h+=`<div id="dtruck" style="left:348px;top:976px"><div class="ti">${ART.B.truck()}</div></div>`;
  h+='<div class="bfly" id="bf0"><span>🦋</span></div><div class="bfly" id="bf1"><span>🦋</span></div>'+cloudsH();
- $('world').innerHTML=h;SHS='';drawDecor();drawField();penRows();flutter();
+ $('world').innerHTML=h+'<div id="lamps"></div>';lampsAt();SHS='';drawDecor();drawField();penRows();flutter();
  $('jmp').innerHTML=`<div class="jl">${[['🏡','Farmhouse',0],['🏭','Workshops',150],['🌾','Field',290],['🎡','Town',740],['🚚','Shop & truck',880]].map(([i,l,y])=>`<button data-a="jump" data-k="${y}" aria-label="Go to ${l}" title="${l}">${i}</button>`).join('')}</div><button class="jt" data-a="jmpt" aria-label="Map shortcuts" title="Map shortcuts">🧭</button>`}
 function refreshB(){Object.keys(BL).forEach(id=>{const e=$('b-'+id);if(e)e.outerHTML=bd(id)});SHS='';penRows();bub()}
 // animals walking around inside each pen
@@ -853,6 +858,8 @@ function penRows(){PENS.forEach(drawPen)}
 function penTick(t){PENS.forEach(p=>{const e=$('pa-'+p);if(!e)return;const arr=G.an[p]||[];if(e.children.length!==arr.length)return drawPen(p);arr.forEach((a,i)=>{const s=a.f&&t>=a.e?I[AN[p].prod].e:'',x=e.children[i].querySelector('i');if(x&&x.textContent!==s)x.textContent=s})})}
 function roam(){if(document.hidden||document.body.classList.contains('nt'))return;document.querySelectorAll('.pa').forEach(pa=>{const w=pa.clientWidth,h=pa.clientHeight;pa.querySelectorAll('.ani').forEach(a=>{if(R()<.45)return;const x=rnd(Math.max(10,w-30)),y=4+rnd(Math.max(10,h-32));a.classList.toggle('flip',x>a.offsetLeft);a.style.left=x+'px';a.style.top=y+'px'})})}
 function flutter(){[0,1].forEach(i=>{const b=$('bf'+i);if(!b)return;const x=20+rnd(WW-60),y=180+rnd(WH-420);b.classList.toggle('r',x>b.offsetLeft);b.style.left=x+'px';b.style.top=y+'px'})}
+/* 2026-12-23: warm light on the ground round every window at night */
+function lampsAt(){const w0=$('world'),o=w0.getBoundingClientRect(),z=o.width/600||1,seen=new Set();let s='';w0.querySelectorAll('.win').forEach(e=>{const v=e.closest('svg');if(!v||v.id=='bg'||seen.has(v)||e.closest('.bd.lk'))return;seen.add(v);const r=e.getBoundingClientRect();if(r.width)s+=`<i style="left:${((r.left+r.width/2-o.left)/z).toFixed(0)}px;top:${((r.top+r.height-o.top)/z).toFixed(0)}px"></i>`});$('lamps').innerHTML=s}
 function drawDecor(){$('dcs').innerHTML=DC.map(d=>{const[w,h]=DSZ[d[0]];return G.decor.includes(d[0])?`<div class="dc" data-a="dec" style="left:${d[5]}px;top:${d[6]}px;width:${w}px;height:${h}px">${ART.D[d[0]]()}</div>`:`<div class="dc off" data-a="dec" title="${d[1]}" aria-label="Decoration spot: ${d[1]}" style="left:${d[5]+w/2-21}px;top:${d[6]+h/2-21}px;width:42px;height:42px">＋</div>`}).join('')}
 
 /* ---- the field ---- */
