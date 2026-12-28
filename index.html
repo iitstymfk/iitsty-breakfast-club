@@ -3511,6 +3511,19 @@ body.ui2 .gear-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
 
                                 <!-- Downloads -->
 
+                                <div class="app-item" onclick="window.location.href='apps.html#blackbag'">
+                                    <div
+                                        class="app-thumb"
+                                        style="background: linear-gradient(135deg, #14100c, #d9771e)"
+                                    >
+                                        🎒
+                                    </div>
+
+                                    <div class="app-title">Blackbag ⬇️</div>
+                                </div>
+
+                                <!-- Downloads -->
+
                                 <div class="app-item" onclick="window.location.href='apps.html#ledger'">
                                     <div
                                         class="app-thumb"
@@ -22401,7 +22414,7 @@ body.ui2 .settings-nav-btn.active{background-image:linear-gradient(180deg,rgba(2
     return[["Every day",daily],
       ["Rewards, pet & shop",[S("⭐","Points & Rewards","settings-pets","points"),S("🐾","My Pet","settings-pets","pet"),S("🛍️","Shop","settings-pets","shops"),S("🧪","Toy Physics","settings-pets","physics"),{i:"💌",l:"Love Notes",k:"mail",f:function(){var b=document.querySelector("#fx-mail-badge");b=b&&b.parentElement;if(b)b.click()}}]],
       ["Games",[G("🕹️","Arcade","arcade.html"),G("💞","Together Arcade","duo.html"),G("🎣","Reel Legends","reel-legends.html"),G("👻","Reel Spooky","reel-spooky.html"),G("⚔️","Dungeon Dwellers","dungeon-dwellers.html"),G("📖","The Gray Ledger","gray-ledger.html"),G("🌱","Pocket Farm","PocketFarm.html"),G("💰","Loot & Ledger","loot-ledger.html"),G("👻","Mystery Club","mystery.html"),G("🔐","Escape Room Duo","escape.html"),G("🎨","Color Art","color-art.html")]],
-      ["Downloads (phone + Windows)",[G("🧟","Zombies app","apps.html#zombies"),G("📖","Gray Ledger app","apps.html#ledger"),G("🐾","Desk Pets app","apps.html#pets")]],
+      ["Downloads (phone + Windows)",[G("🧟","Zombies app","apps.html#zombies"),G("🎒","Blackbag app","apps.html#blackbag"),G("📖","Gray Ledger app","apps.html#ledger"),G("🐾","Desk Pets app","apps.html#pets")]],
       ["Home PC",[G("🖥️","PC Dashboard","pc-dashboard.html")]],
       ["Settings",[S("🎨","Theme & Colors","settings-look","theme"),S("✨","Effects & Sound","settings-look","effects"),S("🧩","Tabs & Units","settings-look","layout"),S("🏠","Household","settings-look","home"),S("🔄","Sync","settings-data","sync"),S("💾","Backup & Reset","settings-data","backup"),S("🕹️","App Library","settings-data","apps"),{i:"🧭",l:"Navigation style",k:"navstyle",f:function(){goSet("settings-look","theme");setTimeout(function(){var e=document.getElementById("setting-bcnav");if(e){e.scrollIntoView({block:"center"});e.focus()}},700)}}]]];
   }
